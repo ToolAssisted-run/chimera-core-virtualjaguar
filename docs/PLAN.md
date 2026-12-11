@@ -256,3 +256,26 @@ the right key on "RightShift"), which fires when the merging is turned off,
 as other cores already do. `package:key-names` accepts a left or right name
 only when the merged one is bound too. Checked in the window on a virtual display: with 1, Return, left
 Shift and Up held, Chimera's window reports Number1, Enter, Shift and Up.
+
+## 2026-12-11: the drawing switch is in no savestate (Chimera's turbo states check)
+
+With Turbo seek on, Chimera runs the frames of a seek without drawing them
+(`SetRenderingEnabled(0)`) and stores states on the way. The picture handed
+out was already in no state, but the drawing switch (`g_render`) was, so a
+state stored on such a frame held the switch turned off, and was not the
+same bytes as one stored on the same frame played normally; TAStudio's
+state history check reported it as bad. The switch is now `ECL_INVISIBLE`.
+The picture's size (`g_width`, `g_height`) was written only on frames
+drawn too; it stays in the state and is now worked out on every frame,
+drawn or not. Virtual Jaguar draws every frame whatever the switch says
+(the switch only stops the copy to the picture handed out), so nothing the
+game can read changed, and the states are the same size.
+
+The owner decided that every core's test script runs Chimera's check for
+this (user-decided, 2026-12-10): `engine:turbo-states` plays a project of
+upstream's YARC demo, whose picture changes (the test program's stays
+black), and compares the states at frames 200, 400 and 600 stored drawn
+and not drawn (`chimera-run --check-turbo-states`, about 13 s). Before the
+change it named `g_render`, `g_width` and `g_height`; with `g_render` put
+back, broken on purpose, it failed and named it again. With Doom (not in
+CI) it passed at frames 300, 800 and 1499 of an idle movie (150 s).

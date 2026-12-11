@@ -326,6 +326,19 @@ if [ -n "$chimera_root" ] && [ -x "$runner" ] && [ -f "$package" ]; then
 	box eng pr --frames 300 --press "$(index pr "P1 A")":200:101 --press "$(index pr "P2 #")":150:151 --dump-domain "Main RAM" "$work/eng.ram"
 	check "engine:jag" "a project of the program with presses plays in Chimera's headless runner to the sandbox runner's main RAM ($(wc -c < "$work/eng.ram" 2> /dev/null) bytes; the program's reads changed), another than the idle run's" \
 		sh -c "cmp -s '$work/engine.ram' '$work/eng.ram' && [ '$(block "$work/engine.ram")' != '$(block "$work/pr-idle.ram")' ]"
+	# a Turbo seek runs frames without drawing them and stores states on the
+	# way: each must be the same bytes as a state stored after the same frames
+	# drawn (the picture handed out and the drawing switch are in no state).
+	# On YARC, whose picture changes; the test program's stays black.
+	mkdir -p "$work/projyarc"
+	cp "$intree/yarc.j64" "$work/projyarc/"
+	python3 "$root/tests/make-project.py" "$package" "$work/projyarc/yarc.chimeraProject" 600 \
+		panel="$work/panel.out" -- cart="$work/projyarc/yarc.j64" > /dev/null
+	"$runner" --project "$work/projyarc/yarc.chimeraProject" "$package" --files "$work/projyarc" \
+		--check-turbo-states 200,400,600 > "$work/turbo.log" 2>&1
+	turbo_rc=$?
+	check "engine:turbo-states" "states stored at frames 200, 400 and 600 of a project of upstream's YARC demo are the same bytes drawn or not: $(sed -n 's/^turbo-states frame \([0-9]*\): \(the same\|differs\).*/\1 \2/p' "$work/turbo.log" | paste -sd, -)$(sed -n 's/^turbo-states   [^ ]*/;/p' "$work/turbo.log" | sort -u | paste -sd' ' -)" \
+		sh -c "[ $turbo_rc = 0 ] && [ \$(grep -c ': the same' '$work/turbo.log') = 3 ]"
 	mkdir -p "$work/projcd"
 	cp "$work/cdfiles/disc.cue" "$work/cdfiles/track01.bin" "$work/cdfiles/track02.bin" "$work/projcd/"
 	python3 "$root/tests/make-project.py" "$package" "$work/projcd/cd.chimeraProject" 300 machine=jaguarcd \
@@ -338,6 +351,7 @@ if [ -n "$chimera_root" ] && [ -x "$runner" ] && [ -f "$package" ]; then
 else
 	report "engine:jag" SKIP "needs CHIMERA_ROOT with build/dll/chimera-run and build/Cores/virtualjaguar.chimeraCore"
 	report "engine:jagcd" SKIP "needs CHIMERA_ROOT with build/dll/chimera-run and build/Cores/virtualjaguar.chimeraCore"
+	report "engine:turbo-states" SKIP "needs CHIMERA_ROOT with build/dll/chimera-run and build/Cores/virtualjaguar.chimeraCore"
 fi
 
 # ------------------------------------------------- homebrew
